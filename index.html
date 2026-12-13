@@ -284,18 +284,24 @@ footer {
 
 </section>
 
+
 <!-- WEATHER -->
 <section id="weather" class="view">
-
-  <h2>🌦️ Weather Intelligence</h2>
-
+  <h2>🌦️ Live Weather Intelligence</h2>
   <div class="card">
     <h3>Weather Monitoring</h3>
-    <p>Weather forecasting will be connected using a weather API.</p>
-    <p class="muted">Live temperature, rainfall, humidity and weather alerts will be introduced in Phase 4.</p>
+    <p id="weatherStatus">Tap below to get your local weather.</p>
+    <button class="primary" onclick="getLiveWeather()">
+      Get My Live Weather
+    </button>
+    <div id="weatherResult" class="result"></div>
+    <p class="muted">
+      Weather data provided by Open-Meteo.
+      Location access is required.
+    </p>
   </div>
-
 </section>
+
 
 <!-- ABOUT -->
 <section id="about" class="view">
@@ -397,6 +403,92 @@ document.getElementById('leafImage').addEventListener('change',function(e) {
     preview.style.display = "block";
   }
 });
+  
+async function getLiveWeather() {
+  const status = document.getElementById("weatherStatus");
+  const result = document.getElementById("weatherResult");
+
+  status.textContent = "Getting your location...";
+  result.style.display = "none";
+
+  if (!navigator.geolocation) {
+    status.textContent = "Location is not supported by this browser.";
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async function(position) {
+      try {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+
+        status.textContent = "Loading live weather...";
+
+        const url =
+          "https://api.open-meteo.com/v1/forecast" +
+          "?latitude=" + lat +
+          "&longitude=" + lon +
+          "&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code" +
+          "&timezone=auto";
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error("Weather service unavailable");
+        }
+
+        const data = await response.json();
+        const weather = data.current;
+
+        const descriptions = {
+          0: "Clear sky",
+          1: "Mainly clear",
+          2: "Partly cloudy",
+          3: "Overcast",
+          45: "Fog",
+          48: "Depositing rime fog",
+          51: "Light drizzle",
+          53: "Moderate drizzle",
+          55: "Dense drizzle",
+          61: "Slight rain",
+          63: "Moderate rain",
+          65: "Heavy rain",
+          80: "Rain showers",
+          81: "Moderate rain showers",
+          82: "Heavy rain showers",
+          95: "Thunderstorm"
+        };
+
+        const condition =
+          descriptions[weather.weather_code] || "Weather condition unavailable";
+
+        status.textContent = "Live weather successfully loaded!";
+
+        result.innerHTML =
+          "<h3>🌦️ Current Local Weather</h3>" +
+          "<p><b>Condition:</b> " + condition + "</p>" +
+          "<p><b>Temperature:</b> " + weather.temperature_2m + " °C</p>" +
+          "<p><b>Humidity:</b> " + weather.relative_humidity_2m + "%</p>" +
+          "<p><b>Rainfall:</b> " + weather.precipitation + " mm</p>" +
+          "<p><b>Wind speed:</b> " + weather.wind_speed_10m + " km/h</p>" +
+          "<p><b>Updated:</b> " + weather.time + "</p>" +
+          "<p class='muted'>Source: Open-Meteo</p>";
+
+        result.style.display = "block";
+
+      } catch (error) {
+        status.textContent =
+          "Unable to load weather. Please try again.";
+      }
+    },
+
+    function(error) {
+      status.textContent =
+        "Location permission denied or unavailable. Allow location access and try again.";
+    }
+  );
+}
+
 </script>
 
 </body>
